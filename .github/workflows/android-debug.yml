@@ -1,0 +1,54 @@
+name: Android Debug APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Extract Android project
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          zips=( *.zip )
+          if (( ${#zips[@]} == 0 )); then
+            echo "No ZIP project found at repository root."
+            exit 1
+          fi
+          mkdir -p extracted
+          for archive in "${zips[@]}"; do unzip -q "$archive" -d extracted; done
+          gradle_wrapper="$(find extracted -type f -name gradlew -print -quit)"
+          if [[ -z "$gradle_wrapper" ]]; then
+            echo "Could not find gradlew inside the uploaded ZIP."
+            echo "The archive must contain a Gradle Android project with a Gradle wrapper."
+            exit 1
+          fi
+          echo "PROJECT_DIR=$(dirname "$gradle_wrapper")" >> "$GITHUB_ENV"
+      - name: Build debug APK
+        shell: bash
+        run: |
+          cd "$PROJECT_DIR"
+          chmod +x ./gradlew
+          ./gradlew --no-daemon assembleDebug
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: NoovaOptimization-debug-apk
+          path: |
+            ${{ env.PROJECT_DIR }}/**/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
