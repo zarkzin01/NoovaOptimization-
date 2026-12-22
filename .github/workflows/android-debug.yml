@@ -45,6 +45,20 @@ jobs:
           fi
           echo "PROJECT_DIR=$project_dir" >> "$GITHUB_ENV"
 
+      - name: Fix Compose scrolling modifier
+        shell: bash
+        run: |
+          set -euo pipefail
+          FILE="$(find extracted -type f -name HomeScreen.kt -path '*/ui/screens/*' -print -quit)"
+          if [[ -z "$FILE" ]]; then
+            echo 'ERROR: HomeScreen.kt was not found.'
+            exit 1
+          fi
+          sed -i 's/\.let { androidx\.compose\.foundation\.verticalScroll(it, scroll) }/.verticalScroll(scroll)/' "$FILE"
+          grep -q '^import androidx.compose.foundation.verticalScroll$' "$FILE" || sed -i '/^import androidx.compose.foundation.background$/a import androidx.compose.foundation.verticalScroll' "$FILE"
+          grep -q '\.verticalScroll(scroll)' "$FILE"
+          echo 'Compose verticalScroll fix applied.'
+
       - name: Set up Gradle 8.7
         uses: gradle/actions/setup-gradle@v4
         with:
